@@ -1,3 +1,4 @@
+
 name: 编译官方 OpenWrt 25.12
 
 on:
@@ -290,11 +291,25 @@ jobs:
 
           make defconfig
 
-          echo "==== 关键配置 ===="
+          echo "==== 检查关键配置 ===="
 
-          grep -E \
-            'CONFIG_TARGET_x86_64=y|CONFIG_TARGET_ROOTFS_PARTSIZE=512|CONFIG_TARGET_KERNEL_PARTSIZE=32|CONFIG_PACKAGE_luci-app-passwall=y' \
-            .config || true
+          check_config() {
+            local expected="$1"
+
+            if ! grep -Fxq "$expected" .config; then
+              echo "ERROR：关键配置检查失败：$expected"
+              exit 1
+            fi
+
+            echo "PASS：$expected"
+          }
+
+          check_config "CONFIG_TARGET_x86_64=y"
+          check_config "CONFIG_TARGET_ROOTFS_SQUASHFS=y"
+          check_config "CONFIG_TARGET_KERNEL_PARTSIZE=32"
+          check_config "CONFIG_TARGET_ROOTFS_PARTSIZE=512"
+
+          echo "所有关键配置检查通过"
 
       # ==================================================
       # 13. 预下载全部源码包
@@ -361,6 +376,7 @@ jobs:
       - name: 上传编译日志
         if: always()
         uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: build-logs-${{ github.run_number }}
           path: |
@@ -377,17 +393,7 @@ jobs:
           df -hT
 
       # ==================================================
-      # 17. 上传完整 bin 目录工件
-      # ==================================================
-      - name: 上传完整 bin 目录工件
-        if: steps.compile.outcome == 'success' && env.UPLOAD_BIN_DIR == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: bin_${{ env.OPENWRT_NAME }}_${{ env.date1 }}
-          path: openwrt/bin
-
-      # ==================================================
-      # 18. 整理固件镜像文件
+      # 17. 整理固件镜像文件并生成 SHA256
       # ==================================================
       - name: 整理固件镜像文件
         id: organize
@@ -438,23 +444,33 @@ jobs:
 
           cd firmware
 
+          # 只对实际生成的镜像文件计算 SHA256
+          shopt -s nullglob
+          image_files=( *.img *.img.gz )
+
+          if [ "${#image_files[@]}" -eq 0 ]; then
+            echo "ERROR：整理后的目录中没有可校验的 img 镜像文件！"
+            exit 1
+          fi
+
+          sha256sum "${image_files[@]}" > sha256sums.txt
+
+          if [ ! -s sha256sums.txt ]; then
+            echo "ERROR：SHA256 校验文件生成失败！"
+            exit 1
+          fi
+
+          echo "==== SHA256 校验结果 ===="
+          cat sha256sums.txt
+
           echo "FIRMWARE=$PWD" >> "$GITHUB_ENV"
           echo "status=success" >> "$GITHUB_OUTPUT"
 
+          echo "==== 固件文件 ===="
           ls -lh
 
       # ==================================================
-      # 19. 上传整理后固件工件
-      # ==================================================
-      - name: 上传整理后固件工件
-        if: steps.organize.outcome == 'success' && env.UPLOAD_FIRMWARE == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: firmware_${{ env.OPENWRT_NAME }}_${{ env.DEVICE_NAME }}_${{ env.date1 }}
-          path: ${{ env.FIRMWARE }}
-
-      # ==================================================
-      # 20. 自动发布 Release
+      # 18. 自动发布 Release
       # ==================================================
       - name: 自动发布 Release
         if: steps.organize.outcome == 'success' && env.UPLOAD_RELEASE == 'true'
@@ -467,6 +483,28 @@ jobs:
           files: ${{ env.FIRMWARE }}/*
           draft: false
           prerelease: false
+
+      # ==================================================
+      # 19. 上传完整 bin 目录工件
+      # ==================================================
+      - name: 上传完整 bin 目录工件
+        if: steps.compile.outcome == 'success' && env.UPLOAD_BIN_DIR == 'true'
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: bin_${{ env.OPENWRT_NAME }}_${{ env.date1 }}
+          path: openwrt/bin
+
+      # ==================================================
+      # 20. 上传整理后固件工件
+      # ==================================================
+      - name: 上传整理后固件工件
+        if: steps.organize.outcome == 'success' && env.UPLOAD_FIRMWARE == 'true'
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: firmware_${{ env.OPENWRT_NAME }}_${{ env.DEVICE_NAME }}_${{ env.date1 }}
+          path: ${{ env.FIRMWARE }}
 
       # ==================================================
       # 21. 编译后深度清理磁盘
