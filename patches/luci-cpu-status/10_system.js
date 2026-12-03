@@ -28,12 +28,12 @@ var callSystemInfo = rpc.declare({
 	method: 'info'
 });
 
-/* 读取文件；文件不存在或无权限时返回 null */
+/* 读取文件；文件不存在或没有权限时返回 null */
 function readFile(path) {
 	return L.resolveDefault(fs.read(path), null);
 }
 
-/* 读取 CPU 信息 */
+/* 读取并解析 CPU 型号、物理核心数和逻辑线程数 */
 function parseCpuInfo(content) {
 	var result = {
 		model: null,
@@ -47,7 +47,6 @@ function parseCpuInfo(content) {
 	var processors = content.match(/^processor\s*:/gm) || [];
 	result.threads = processors.length;
 
-	var physicalIds = {};
 	var coreIds = {};
 	var hasTopology = false;
 
@@ -61,17 +60,14 @@ function parseCpuInfo(content) {
 
 		if (physical && core) {
 			hasTopology = true;
-			physicalIds[physical[1].trim()] = true;
 			coreIds[physical[1].trim() + ':' + core[1].trim()] = true;
 		}
 	});
 
-	if (hasTopology) {
+	if (hasTopology)
 		result.cores = Object.keys(coreIds).length;
-	}
-	else {
+	else
 		result.cores = result.threads;
-	}
 
 	if (!result.cores && result.threads)
 		result.cores = result.threads;
@@ -79,14 +75,19 @@ function parseCpuInfo(content) {
 	return result;
 }
 
-/* 读取 CPU 当前频率，sysfs 单位为 kHz */
-function parseCpuFrequency(scaling, current) {
-	var value = parseInt(scaling || current, 10);
+/* 按优先级读取 CPU 当前频率，sysfs 单位为 kHz */
+function parseCpuFrequency(values) {
+	for (var i = 0; i < values.length; i++) {
+		if (values[i] == null)
+			continue;
 
-	if (!isFinite(value) || value <= 0)
-		return null;
+		var value = parseInt(values[i], 10);
 
-	return (value / 1000).toFixed(3) + 'MHz';
+		if (isFinite(value) && value > 0)
+			return (value / 1000).toFixed(3) + 'MHz';
+	}
+
+	return null;
 }
 
 /* 读取 CPU 温度 */
@@ -94,7 +95,7 @@ function parseCpuTemperature(zones) {
 	var candidates = [];
 
 	zones.forEach(function(zone) {
-		if (!zone.type || !zone.temp)
+		if (zone.type == null || zone.temp == null)
 			return;
 
 		var type = zone.type.trim().toLowerCase();
@@ -103,10 +104,11 @@ function parseCpuTemperature(zones) {
 		if (!isFinite(value))
 			return;
 
+		/* 部分温度接口使用毫摄氏度 */
 		if (value > 1000)
 			value = value / 1000;
 
-		if (value <= 0 || value > 150)
+		if (value < 0 || value > 150)
 			return;
 
 		var priority = 0;
@@ -115,7 +117,11 @@ function parseCpuTemperature(zones) {
 			priority = 3;
 		else if (type.indexOf('coretemp') >= 0)
 			priority = 2;
-		else if (type.indexOf('cpu') >= 0 || type.indexOf('soc') >= 0)
+		else if (
+			type.indexOf('cpu') >= 0 ||
+			type.indexOf('soc') >= 0 ||
+			type.indexOf('acpitz') >= 0
+		)
 			priority = 1;
 
 		if (priority > 0) {
@@ -151,6 +157,18 @@ function parseCpuUsage(content) {
 	if (values.length < 4)
 		return null;
 
+	/*
+	 * 只统计前八项：
+	 * user、nice、system、idle、iowait、irq、softirq、steal。
+	 * guest 和 guest_nice 已包含在 user 和 nice 中，不重复累加。
+	 */
+	values = values.slice(0, 8);
+
+	for (var i = 0; i < values.length; i++) {
+		if (!isFinite(values[i]) || values[i] < 0)
+			return null;
+	}
+
 	var idle = values[3] + (values[4] || 0);
 	var total = values.reduce(function(sum, value) {
 		return sum + value;
@@ -171,7 +189,7 @@ function parseCpuUsage(content) {
 
 	previousCpuStats = current;
 
-	if (totalDiff <= 0)
+	if (totalDiff <= 0 || idleDiff < 0 || idleDiff > totalDiff)
 		return null;
 
 	var usage = (1 - idleDiff / totalDiff) * 100;
@@ -187,6 +205,10 @@ function parseCpuUsage(content) {
 /* 组合 CPU 显示信息 */
 function getCpuDescription(cpuInfo, frequency, temperature) {
 	var info = parseCpuInfo(cpuInfo);
+
+	if (!info.model && !info.cores && !info.threads)
+		return 'N/A';
+
 	var parts = [];
 
 	if (info.model)
@@ -195,16 +217,9 @@ function getCpuDescription(cpuInfo, frequency, temperature) {
 	if (info.cores > 0 && info.threads > 0)
 		parts.push('× ' + info.cores + 'C ' + info.threads + 'T');
 
-	if (frequency)
-		parts.push('(' + frequency + (temperature ? ', ' + temperature : '') + ')');
-	else if (temperature)
-		parts.push('(N/A, ' + temperature + ')');
-
-	if (!parts.length)
-		return 'N/A';
-
-	if (!frequency && !temperature)
-		parts.push('(N/A, N/A)');
+	parts.push(
+		'(' + (frequency || 'N/A') + ', ' + (temperature || 'N/A') + ')'
+	);
 
 	return parts.join(' ');
 }
@@ -216,13 +231,20 @@ return baseclass.extend({
 		var paths = [
 			'/proc/cpuinfo',
 			'/proc/stat',
+
+			/* CPU 0 的频率接口 */
 			'/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq',
-			'/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_cur_freq'
+			'/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_cur_freq',
+
+			/* 部分设备通过 cpufreq policy 提供频率 */
+			'/sys/devices/system/cpu/cpufreq/policy0/scaling_cur_freq',
+			'/sys/devices/system/cpu/cpufreq/policy0/cpuinfo_cur_freq'
 		];
 
 		var zonePaths = [];
 
-		for (var i = 0; i < 8; i++) {
+		/* 读取 thermal zone 0 至 31 */
+		for (var i = 0; i < 32; i++) {
 			zonePaths.push('/sys/class/thermal/thermal_zone' + i + '/type');
 			zonePaths.push('/sys/class/thermal/thermal_zone' + i + '/temp');
 		}
@@ -267,20 +289,21 @@ return baseclass.extend({
 
 		var cpuInfo = cpuFiles[0];
 		var cpuStat = cpuFiles[1];
-		var scalingFrequency = cpuFiles[2];
-		var currentFrequency = cpuFiles[3];
 
-		var frequency = parseCpuFrequency(
-			scalingFrequency,
-			currentFrequency
-		);
+		/* 依次尝试 CPU 0 和 policy0 的频率接口 */
+		var frequency = parseCpuFrequency([
+			cpuFiles[2],
+			cpuFiles[3],
+			cpuFiles[4],
+			cpuFiles[5]
+		]);
 
 		var zones = [];
 
-		for (var i = 0; i < 8; i++) {
+		for (var i = 0; i < 32; i++) {
 			zones.push({
-				type: cpuFiles[4 + i * 2],
-				temp: cpuFiles[5 + i * 2]
+				type: cpuFiles[6 + i * 2],
+				temp: cpuFiles[7 + i * 2]
 			});
 		}
 
@@ -302,7 +325,7 @@ return baseclass.extend({
 			_('Hostname'),         boardinfo.hostname,
 			_('Model'),            boardinfo.model,
 			_('Architecture'),     architecture || '?',
-			_('CPU Usage (%)'),    cpuUsage || 'N/A',
+			'CPU 使用率（%）',      cpuUsage || 'N/A',
 			_('Target Platform'),  (L.isObject(boardinfo.release) ? boardinfo.release.target : ''),
 			_('Firmware Version'), (L.isObject(boardinfo.release) ? boardinfo.release.description + ' / ' : '') + (luciversion || ''),
 			_('Kernel Version'),   boardinfo.kernel,
