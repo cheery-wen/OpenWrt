@@ -1,0 +1,331 @@
+
+'use strict';
+'require baseclass';
+'require fs';
+'require rpc';
+'require uci';
+
+var previousCpuStats = null;
+
+var callGetUnixtime = rpc.declare({
+	object: 'luci',
+	method: 'getUnixtime',
+	expect: { result: 0 }
+});
+
+var callLuciVersion = rpc.declare({
+	object: 'luci',
+	method: 'getVersion'
+});
+
+var callSystemBoard = rpc.declare({
+	object: 'system',
+	method: 'board'
+});
+
+var callSystemInfo = rpc.declare({
+	object: 'system',
+	method: 'info'
+});
+
+/* 读取文件；文件不存在或无权限时返回 null */
+function readFile(path) {
+	return L.resolveDefault(fs.read(path), null);
+}
+
+/* 读取 CPU 信息 */
+function parseCpuInfo(content) {
+	var result = {
+		model: null,
+		cores: 0,
+		threads: 0
+	};
+
+	if (!content)
+		return result;
+
+	var processors = content.match(/^processor\s*:/gm) || [];
+	result.threads = processors.length;
+
+	var physicalIds = {};
+	var coreIds = {};
+	var hasTopology = false;
+
+	content.split(/\n\s*\n/).forEach(function(block) {
+		var model = block.match(/^(?:model name|Hardware|Processor)\s*:\s*(.+)$/m);
+		var physical = block.match(/^physical id\s*:\s*(.+)$/m);
+		var core = block.match(/^core id\s*:\s*(.+)$/m);
+
+		if (!result.model && model)
+			result.model = model[1].trim();
+
+		if (physical && core) {
+			hasTopology = true;
+			physicalIds[physical[1].trim()] = true;
+			coreIds[physical[1].trim() + ':' + core[1].trim()] = true;
+		}
+	});
+
+	if (hasTopology) {
+		result.cores = Object.keys(coreIds).length;
+	}
+	else {
+		result.cores = result.threads;
+	}
+
+	if (!result.cores && result.threads)
+		result.cores = result.threads;
+
+	return result;
+}
+
+/* 读取 CPU 当前频率，sysfs 单位为 kHz */
+function parseCpuFrequency(scaling, current) {
+	var value = parseInt(scaling || current, 10);
+
+	if (!isFinite(value) || value <= 0)
+		return null;
+
+	return (value / 1000).toFixed(3) + 'MHz';
+}
+
+/* 读取 CPU 温度 */
+function parseCpuTemperature(zones) {
+	var candidates = [];
+
+	zones.forEach(function(zone) {
+		if (!zone.type || !zone.temp)
+			return;
+
+		var type = zone.type.trim().toLowerCase();
+		var value = parseFloat(zone.temp);
+
+		if (!isFinite(value))
+			return;
+
+		if (value > 1000)
+			value = value / 1000;
+
+		if (value <= 0 || value > 150)
+			return;
+
+		var priority = 0;
+
+		if (type.indexOf('x86_pkg_temp') >= 0)
+			priority = 3;
+		else if (type.indexOf('coretemp') >= 0)
+			priority = 2;
+		else if (type.indexOf('cpu') >= 0 || type.indexOf('soc') >= 0)
+			priority = 1;
+
+		if (priority > 0) {
+			candidates.push({
+				priority: priority,
+				value: value
+			});
+		}
+	});
+
+	if (!candidates.length)
+		return null;
+
+	candidates.sort(function(a, b) {
+		return b.priority - a.priority;
+	});
+
+	return candidates[0].value.toFixed(1) + '°C';
+}
+
+/* 根据 /proc/stat 的两次采样计算 CPU 使用率 */
+function parseCpuUsage(content) {
+	if (!content)
+		return null;
+
+	var match = content.match(/^cpu\s+(.+)$/m);
+
+	if (!match)
+		return null;
+
+	var values = match[1].trim().split(/\s+/).map(Number);
+
+	if (values.length < 4)
+		return null;
+
+	var idle = values[3] + (values[4] || 0);
+	var total = values.reduce(function(sum, value) {
+		return sum + value;
+	}, 0);
+
+	var current = {
+		idle: idle,
+		total: total
+	};
+
+	if (!previousCpuStats) {
+		previousCpuStats = current;
+		return null;
+	}
+
+	var totalDiff = current.total - previousCpuStats.total;
+	var idleDiff = current.idle - previousCpuStats.idle;
+
+	previousCpuStats = current;
+
+	if (totalDiff <= 0)
+		return null;
+
+	var usage = (1 - idleDiff / totalDiff) * 100;
+
+	if (!isFinite(usage))
+		return null;
+
+	usage = Math.max(0, Math.min(100, usage));
+
+	return usage.toFixed(1) + '%';
+}
+
+/* 组合 CPU 显示信息 */
+function getCpuDescription(cpuInfo, frequency, temperature) {
+	var info = parseCpuInfo(cpuInfo);
+	var parts = [];
+
+	if (info.model)
+		parts.push(info.model);
+
+	if (info.cores > 0 && info.threads > 0)
+		parts.push('× ' + info.cores + 'C ' + info.threads + 'T');
+
+	if (frequency)
+		parts.push('(' + frequency + (temperature ? ', ' + temperature : '') + ')');
+	else if (temperature)
+		parts.push('(N/A, ' + temperature + ')');
+
+	if (!parts.length)
+		return 'N/A';
+
+	if (!frequency && !temperature)
+		parts.push('(N/A, N/A)');
+
+	return parts.join(' ');
+}
+
+return baseclass.extend({
+	title: _('System'),
+
+	load: function() {
+		var paths = [
+			'/proc/cpuinfo',
+			'/proc/stat',
+			'/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq',
+			'/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_cur_freq'
+		];
+
+		var zonePaths = [];
+
+		for (var i = 0; i < 8; i++) {
+			zonePaths.push('/sys/class/thermal/thermal_zone' + i + '/type');
+			zonePaths.push('/sys/class/thermal/thermal_zone' + i + '/temp');
+		}
+
+		return Promise.all([
+			L.resolveDefault(callSystemBoard(), {}),
+			L.resolveDefault(callSystemInfo(), {}),
+			L.resolveDefault(callLuciVersion(), {
+				revision: _('unknown version'),
+				branch: 'LuCI'
+			}),
+			L.resolveDefault(callGetUnixtime(), 0),
+			uci.load('system'),
+			Promise.all(paths.concat(zonePaths).map(readFile))
+		]);
+	},
+
+	render: function(data) {
+		var boardinfo = data[0],
+			systeminfo = data[1],
+			luciversion = data[2],
+			unixtime = data[3],
+			cpuFiles = data[5];
+
+		luciversion = luciversion.branch + ' ' + luciversion.revision;
+
+		var datestr = null;
+
+		if (unixtime) {
+			var date = new Date(unixtime * 1000),
+				zn = uci.get('system', '@system[0]', 'zonename')?.replaceAll(' ', '_') || 'UTC',
+				ts = uci.get('system', '@system[0]', 'clock_timestyle') || 0,
+				hc = uci.get('system', '@system[0]', 'clock_hourcycle') || 0;
+
+			datestr = new Intl.DateTimeFormat(undefined, {
+				dateStyle: 'medium',
+				timeStyle: (ts == 0) ? 'long' : 'full',
+				hourCycle: (hc == 0) ? undefined : hc,
+				timeZone: zn
+			}).format(date);
+		}
+
+		var cpuInfo = cpuFiles[0];
+		var cpuStat = cpuFiles[1];
+		var scalingFrequency = cpuFiles[2];
+		var currentFrequency = cpuFiles[3];
+
+		var frequency = parseCpuFrequency(
+			scalingFrequency,
+			currentFrequency
+		);
+
+		var zones = [];
+
+		for (var i = 0; i < 8; i++) {
+			zones.push({
+				type: cpuFiles[4 + i * 2],
+				temp: cpuFiles[5 + i * 2]
+			});
+		}
+
+		var temperature = parseCpuTemperature(zones);
+		var cpuUsage = parseCpuUsage(cpuStat);
+
+		var cpuDescription = getCpuDescription(
+			cpuInfo,
+			frequency,
+			temperature
+		);
+
+		var architecture = boardinfo.system || '';
+
+		if (cpuDescription !== 'N/A')
+			architecture += (architecture ? ' / ' : '') + cpuDescription;
+
+		var fields = [
+			_('Hostname'),         boardinfo.hostname,
+			_('Model'),            boardinfo.model,
+			_('Architecture'),     architecture || '?',
+			_('CPU Usage (%)'),    cpuUsage || 'N/A',
+			_('Target Platform'),  (L.isObject(boardinfo.release) ? boardinfo.release.target : ''),
+			_('Firmware Version'), (L.isObject(boardinfo.release) ? boardinfo.release.description + ' / ' : '') + (luciversion || ''),
+			_('Kernel Version'),   boardinfo.kernel,
+			_('Local Time'),       datestr,
+			_('Uptime'),           systeminfo.uptime ? '%t'.format(systeminfo.uptime) : null,
+			_('Load Average'),     Array.isArray(systeminfo.load) ? '%.2f, %.2f, %.2f'.format(
+				systeminfo.load[0] / 65535.0,
+				systeminfo.load[1] / 65535.0,
+				systeminfo.load[2] / 65535.0
+			) : null
+		];
+
+		var table = E('table', { 'class': 'table' });
+
+		for (var i = 0; i < fields.length; i += 2) {
+			table.appendChild(E('tr', { 'class': 'tr' }, [
+				E('td', { 'class': 'td left', 'width': '33%' }, [ fields[i] ]),
+				E('td', { 'class': 'td left' }, [
+					(fields[i + 1] != null) ? fields[i + 1] : '?'
+				])
+			]));
+		}
+
+		return table;
+	}
+});
