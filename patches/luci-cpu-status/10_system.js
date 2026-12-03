@@ -33,6 +33,22 @@ function readFile(path) {
 	return L.resolveDefault(fs.read(path), null);
 }
 
+/* 读取目录；目录不存在或没有权限时返回空数组 */
+function listDirectory(path) {
+	return L.resolveDefault(fs.list(path), []);
+}
+
+/* 从目录列表中提取文件或目录名称 */
+function getEntryName(entry) {
+	if (typeof entry === 'string')
+		return entry;
+
+	if (entry && typeof entry.name === 'string')
+		return entry.name;
+
+	return null;
+}
+
 /* 读取并解析 CPU 型号、物理核心数和逻辑线程数 */
 function parseCpuInfo(content) {
 	var result = {
@@ -90,8 +106,68 @@ function parseCpuFrequency(values) {
 	return null;
 }
 
-/* 读取 CPU 温度 */
-function parseCpuTemperature(zones) {
+/* 根据传感器名称和标签判断是否为 CPU 温度 */
+function getTemperaturePriority(name, label) {
+	name = (name || '').toLowerCase();
+	label = (label || '').toLowerCase();
+
+	/* CPU 封装温度优先 */
+	if (
+		label.indexOf('package id') >= 0 ||
+		label.indexOf('tctl') >= 0 ||
+		label.indexOf('tdie') >= 0 ||
+		label.indexOf('cpu package') >= 0
+	)
+		return 4;
+
+	/* Intel coretemp、AMD k10temp 等 CPU 传感器 */
+	if (
+		name.indexOf('coretemp') >= 0 ||
+		name.indexOf('k10temp') >= 0 ||
+		name.indexOf('zenpower') >= 0
+	) {
+		if (
+			label.indexOf('core') >= 0 ||
+			label.indexOf('cpu') >= 0
+		)
+			return 3;
+
+		return 2;
+	}
+
+	/* 其他明确标记为 CPU 的传感器 */
+	if (
+		label.indexOf('cpu') >= 0 ||
+		name.indexOf('cpu') >= 0 ||
+		name.indexOf('soc') >= 0
+	)
+		return 1;
+
+	return 0;
+}
+
+/* 将温度转换为摄氏度，并过滤异常值 */
+function normalizeTemperature(value) {
+	if (value == null)
+		return null;
+
+	value = parseFloat(value);
+
+	if (!isFinite(value))
+		return null;
+
+	/* sysfs 温度接口通常以毫摄氏度表示 */
+	if (value > 1000)
+		value = value / 1000;
+
+	if (value < 0 || value > 150)
+		return null;
+
+	return value;
+}
+
+/* 读取 thermal zone 温度，优先 CPU 相关区域 */
+function parseThermalTemperature(zones) {
 	var candidates = [];
 
 	zones.forEach(function(zone) {
@@ -99,30 +175,57 @@ function parseCpuTemperature(zones) {
 			return;
 
 		var type = zone.type.trim().toLowerCase();
-		var value = parseFloat(zone.temp);
+		var value = normalizeTemperature(zone.temp);
 
-		if (!isFinite(value))
-			return;
-
-		/* 部分温度接口使用毫摄氏度 */
-		if (value > 1000)
-			value = value / 1000;
-
-		if (value < 0 || value > 150)
+		if (value == null)
 			return;
 
 		var priority = 0;
 
 		if (type.indexOf('x86_pkg_temp') >= 0)
-			priority = 3;
+			priority = 4;
 		else if (type.indexOf('coretemp') >= 0)
-			priority = 2;
+			priority = 3;
 		else if (
 			type.indexOf('cpu') >= 0 ||
-			type.indexOf('soc') >= 0 ||
-			type.indexOf('acpitz') >= 0
+			type.indexOf('soc') >= 0
 		)
+			priority = 2;
+		else if (type.indexOf('acpitz') >= 0)
 			priority = 1;
+
+		if (priority > 0) {
+			candidates.push({
+				priority: priority,
+				value: value
+			});
+		}
+	});
+
+	if (!candidates.length)
+		return null;
+
+	candidates.sort(function(a, b) {
+		return b.priority - a.priority;
+	});
+
+	return candidates[0].value.toFixed(1) + '°C';
+}
+
+/* 读取 hwmon 温度，优先 CPU 封装温度 */
+function parseHwmonTemperature(sensors) {
+	var candidates = [];
+
+	sensors.forEach(function(sensor) {
+		var value = normalizeTemperature(sensor.temp);
+
+		if (value == null)
+			return;
+
+		var priority = getTemperaturePriority(
+			sensor.name,
+			sensor.label
+		);
 
 		if (priority > 0) {
 			candidates.push({
@@ -224,6 +327,103 @@ function getCpuDescription(cpuInfo, frequency, temperature) {
 	return parts.join(' ');
 }
 
+/* 动态读取实际存在的 thermal zone */
+function loadThermalZones() {
+	return listDirectory('/sys/class/thermal').then(function(entries) {
+		var paths = [];
+
+		entries.forEach(function(entry) {
+			var name = getEntryName(entry);
+
+			if (!name || !/^thermal_zone\d+$/.test(name))
+				return;
+
+			var base = '/sys/class/thermal/' + name;
+
+			paths.push({
+				type: base + '/type',
+				temp: base + '/temp'
+			});
+		});
+
+		return Promise.all(paths.map(function(path) {
+			return Promise.all([
+				readFile(path.type),
+				readFile(path.temp)
+			]).then(function(values) {
+				return {
+					type: values[0],
+					temp: values[1]
+				};
+			});
+		}));
+	});
+}
+
+/* 动态读取实际存在的 hwmon 温度传感器 */
+function loadHwmonSensors() {
+	return listDirectory('/sys/class/hwmon').then(function(entries) {
+		var devices = [];
+
+		entries.forEach(function(entry) {
+			var name = getEntryName(entry);
+
+			if (!name || !/^hwmon\d+$/.test(name))
+				return;
+
+			devices.push('/sys/class/hwmon/' + name);
+		});
+
+		return Promise.all(devices.map(function(devicePath) {
+			return Promise.all([
+				readFile(devicePath + '/name'),
+				listDirectory(devicePath)
+			]).then(function(values) {
+				var sensorName = values[0];
+				var entries = values[1];
+				var sensors = [];
+
+				entries.forEach(function(entry) {
+					var name = getEntryName(entry);
+
+					if (!name || !/^temp\d+_input$/.test(name))
+						return;
+
+					var labelPath = devicePath + '/' +
+						name.replace('_input', '_label');
+
+					sensors.push({
+						name: sensorName,
+						inputPath: devicePath + '/' + name,
+						labelPath: labelPath
+					});
+				});
+
+				return Promise.all(sensors.map(function(sensor) {
+					return Promise.all([
+						readFile(sensor.inputPath),
+						readFile(sensor.labelPath)
+					]).then(function(values) {
+						return {
+							name: sensor.name,
+							temp: values[0],
+							label: values[1]
+						};
+					});
+				}));
+			});
+		})).then(function(results) {
+			var sensors = [];
+
+			results.forEach(function(deviceSensors) {
+				sensors = sensors.concat(deviceSensors);
+			});
+
+			return sensors;
+		});
+	});
+}
+
 return baseclass.extend({
 	title: _('System'),
 
@@ -241,14 +441,6 @@ return baseclass.extend({
 			'/sys/devices/system/cpu/cpufreq/policy0/cpuinfo_cur_freq'
 		];
 
-		var zonePaths = [];
-
-		/* 读取 thermal zone 0 至 31 */
-		for (var i = 0; i < 32; i++) {
-			zonePaths.push('/sys/class/thermal/thermal_zone' + i + '/type');
-			zonePaths.push('/sys/class/thermal/thermal_zone' + i + '/temp');
-		}
-
 		return Promise.all([
 			L.resolveDefault(callSystemBoard(), {}),
 			L.resolveDefault(callSystemInfo(), {}),
@@ -258,7 +450,9 @@ return baseclass.extend({
 			}),
 			L.resolveDefault(callGetUnixtime(), 0),
 			uci.load('system'),
-			Promise.all(paths.concat(zonePaths).map(readFile))
+			Promise.all(paths.map(readFile)),
+			loadThermalZones(),
+			loadHwmonSensors()
 		]);
 	},
 
@@ -267,7 +461,9 @@ return baseclass.extend({
 			systeminfo = data[1],
 			luciversion = data[2],
 			unixtime = data[3],
-			cpuFiles = data[5];
+			cpuFiles = data[5],
+			zones = data[6] || [],
+			sensors = data[7] || [];
 
 		luciversion = luciversion.branch + ' ' + luciversion.revision;
 
@@ -298,16 +494,12 @@ return baseclass.extend({
 			cpuFiles[5]
 		]);
 
-		var zones = [];
+		/* thermal zone 优先；没有可用 CPU 温度时再读取 hwmon */
+		var temperature = parseThermalTemperature(zones);
 
-		for (var i = 0; i < 32; i++) {
-			zones.push({
-				type: cpuFiles[6 + i * 2],
-				temp: cpuFiles[7 + i * 2]
-			});
-		}
+		if (!temperature)
+			temperature = parseHwmonTemperature(sensors);
 
-		var temperature = parseCpuTemperature(zones);
 		var cpuUsage = parseCpuUsage(cpuStat);
 
 		var cpuDescription = getCpuDescription(
