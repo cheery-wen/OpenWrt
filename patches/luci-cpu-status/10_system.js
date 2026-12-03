@@ -1,4 +1,3 @@
-
 'use strict';
 
 'require baseclass';
@@ -452,6 +451,17 @@ return baseclass.extend({
 		var cpuDescription = getCpuDescription(cpu, frequency, temperature);
 		var cpuUsage = parseCpuUsage(data[6]);
 
+		/*
+		 * 保留官方提供的平台信息。
+		 * 如果其中已经包含 CPU 型号，就不再重复追加 CPU 型号。
+		 */
+		var architecture = (boardinfo.system || '').trim();
+		var cpuModel = (cpu.model || '').trim();
+
+		if (architecture && cpuModel &&
+			architecture.toLowerCase().indexOf(cpuModel.toLowerCase()) !== -1)
+			architecture = '';
+
 		luciversion = luciversion.branch + ' ' + luciversion.revision;
 
 		var datestr = null;
@@ -473,7 +483,7 @@ return baseclass.extend({
 		var fields = [
 			_('Hostname'), boardinfo.hostname,
 			_('Model'), boardinfo.model,
-			_('Architecture'), (boardinfo.system || '') + ' / ' + cpuDescription,
+			_('Architecture'), architecture ? architecture + ' / ' + cpuDescription : cpuDescription,
 			_('Target Platform'), (L.isObject(boardinfo.release) ? boardinfo.release.target : ''),
 			_('Firmware Version'), (L.isObject(boardinfo.release) ? boardinfo.release.description + ' / ' : '') + (luciversion || ''),
 			_('Kernel Version'), boardinfo.kernel,
