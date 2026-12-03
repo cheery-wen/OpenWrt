@@ -197,7 +197,10 @@ LUCI_STATUS_DIR="feeds/luci/modules/luci-mod-status"
 STATUS_JS="$LUCI_STATUS_DIR/htdocs/luci-static/resources/view/status/include/10_system.js"
 STATUS_ACL="$LUCI_STATUS_DIR/root/usr/share/rpcd/acl.d/luci-mod-status-index.json"
 
-CPU_PATCH_DIR="patches/luci-cpu-status"
+# 补丁文件位于仓库根目录
+# diy2.sh 在官方 OpenWrt 源码目录中执行
+# 因此需要通过 ../ 返回仓库根目录
+CPU_PATCH_DIR="../patches/luci-cpu-status"
 CPU_STATUS_JS="$CPU_PATCH_DIR/10_system.js"
 CPU_STATUS_ACL="$CPU_PATCH_DIR/luci-mod-status-index.json"
 
