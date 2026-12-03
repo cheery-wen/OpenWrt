@@ -1,3 +1,4 @@
+
 'use strict';
 
 'require baseclass';
@@ -38,6 +39,103 @@ function listDirectory(path) {
 
 function getEntryName(entry) {
 	return (entry && typeof entry === 'object') ? entry.name : entry;
+}
+
+function parseCpuList(content) {
+	var cpus = [];
+
+	if (!content)
+		return cpus;
+
+	content.trim().split(',').forEach(function(part) {
+		var range = part.trim().match(/^(\d+)(?:-(\d+))?$/);
+
+		if (!range)
+			return;
+
+		var start = parseInt(range[1], 10);
+		var end = range[2] ? parseInt(range[2], 10) : start;
+
+		if (end < start || end - start > 4096)
+			return;
+
+		for (var i = start; i <= end; i++)
+			cpus.push(i);
+	});
+
+	return cpus;
+}
+
+function loadCpuTopology() {
+	return readFile('/sys/devices/system/cpu/online').then(function(online) {
+		var cpuIds = parseCpuList(online);
+
+		if (cpuIds.length === 0) {
+			return listDirectory('/sys/devices/system/cpu').then(function(entries) {
+				entries.forEach(function(entry) {
+					var name = getEntryName(entry);
+					var match = (name || '').match(/^cpu(\d+)$/);
+
+					if (match)
+						cpuIds.push(parseInt(match[1], 10));
+				});
+
+				return readTopology(cpuIds);
+			});
+		}
+
+		return readTopology(cpuIds);
+	});
+}
+
+function readTopology(cpuIds) {
+	if (!cpuIds.length)
+		return Promise.resolve(null);
+
+	var tasks = cpuIds.map(function(id) {
+		var path = '/sys/devices/system/cpu/cpu' + id + '/topology';
+
+		return Promise.all([
+			readFile(path + '/physical_package_id'),
+			readFile(path + '/core_id')
+		]).then(function(values) {
+			if (values[0] === null || values[1] === null)
+				return null;
+
+			var packageId = parseInt(values[0], 10);
+			var coreId = parseInt(values[1], 10);
+
+			if (isNaN(packageId) || isNaN(coreId))
+				return null;
+
+			return {
+				packageId: packageId,
+				coreId: coreId
+			};
+		});
+	});
+
+	return Promise.all(tasks).then(function(results) {
+		var cores = {};
+
+		for (var i = 0; i < results.length; i++) {
+			if (!results[i])
+				return null;
+
+			var key = results[i].packageId + ':' + results[i].coreId;
+			cores[key] = true;
+		}
+
+		var coreCount = Object.keys(cores).length;
+
+		if (!coreCount)
+			return null;
+
+		return {
+			cores: coreCount,
+			threads: cpuIds.length
+		};
+	});
 }
 
 function parseCpuInfo(content) {
@@ -323,7 +421,8 @@ return baseclass.extend({
 			readFile('/sys/devices/system/cpu/cpufreq/policy0/scaling_cur_freq'),
 			readFile('/sys/devices/system/cpu/cpufreq/policy0/cpuinfo_cur_freq'),
 			loadThermalZones(),
-			loadHwmonSensors()
+			loadHwmonSensors(),
+			loadCpuTopology()
 		]);
 	},
 
@@ -334,6 +433,13 @@ return baseclass.extend({
 		var unixtime = data[3];
 
 		var cpu = parseCpuInfo(data[5]);
+		var topology = data[13];
+
+		if (topology) {
+			cpu.cores = topology.cores;
+			cpu.threads = topology.threads;
+		}
+
 		var frequency = parseCpuFrequency([
 			data[7],
 			data[8],
@@ -368,7 +474,6 @@ return baseclass.extend({
 			_('Hostname'), boardinfo.hostname,
 			_('Model'), boardinfo.model,
 			_('Architecture'), (boardinfo.system || '') + ' / ' + cpuDescription,
-			_('CPU 使用率（%）'), cpuUsage !== null ? cpuUsage : 'N/A',
 			_('Target Platform'), (L.isObject(boardinfo.release) ? boardinfo.release.target : ''),
 			_('Firmware Version'), (L.isObject(boardinfo.release) ? boardinfo.release.description + ' / ' : '') + (luciversion || ''),
 			_('Kernel Version'), boardinfo.kernel,
@@ -378,7 +483,8 @@ return baseclass.extend({
 				systeminfo.load[0] / 65535.0,
 				systeminfo.load[1] / 65535.0,
 				systeminfo.load[2] / 65535.0
-			) : null
+			) : null,
+			_('CPU 使用率'), cpuUsage !== null ? cpuUsage + '%' : 'N/A'
 		];
 
 		var table = E('table', { 'class': 'table' });
