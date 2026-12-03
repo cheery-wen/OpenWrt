@@ -1,4 +1,3 @@
-
 {
 	"luci-mod-status-index": {
 		"description": "Grant access to main status display",
@@ -28,6 +27,36 @@
 				"/sys/class/hwmon/hwmon*/name": [ "read" ],
 				"/sys/class/hwmon/hwmon*/temp*_input": [ "read" ],
 				"/sys/class/hwmon/hwmon*/temp*_label": [ "read" ],
+
+				"/sys/devices/*/hwmon/hwmon*": [ "list" ],
+				"/sys/devices/*/hwmon/hwmon*/name": [ "read" ],
+				"/sys/devices/*/hwmon/hwmon*/temp*_input": [ "read" ],
+				"/sys/devices/*/hwmon/hwmon*/temp*_label": [ "read" ],
+
+				"/sys/devices/*/*/hwmon/hwmon*": [ "list" ],
+				"/sys/devices/*/*/hwmon/hwmon*/name": [ "read" ],
+				"/sys/devices/*/*/hwmon/hwmon*/temp*_input": [ "read" ],
+				"/sys/devices/*/*/hwmon/hwmon*/temp*_label": [ "read" ],
+
+				"/sys/devices/*/*/*/hwmon/hwmon*": [ "list" ],
+				"/sys/devices/*/*/*/hwmon/hwmon*/name": [ "read" ],
+				"/sys/devices/*/*/*/hwmon/hwmon*/temp*_input": [ "read" ],
+				"/sys/devices/*/*/*/hwmon/hwmon*/temp*_label": [ "read" ],
+
+				"/sys/devices/*/*/*/*/hwmon/hwmon*": [ "list" ],
+				"/sys/devices/*/*/*/*/hwmon/hwmon*/name": [ "read" ],
+				"/sys/devices/*/*/*/*/hwmon/hwmon*/temp*_input": [ "read" ],
+				"/sys/devices/*/*/*/*/hwmon/hwmon*/temp*_label": [ "read" ],
+
+				"/sys/devices/*/*/*/*/*/hwmon/hwmon*": [ "list" ],
+				"/sys/devices/*/*/*/*/*/hwmon/hwmon*/name": [ "read" ],
+				"/sys/devices/*/*/*/*/*/hwmon/hwmon*/temp*_input": [ "read" ],
+				"/sys/devices/*/*/*/*/*/hwmon/hwmon*/temp*_label": [ "read" ],
+
+				"/sys/devices/*/*/*/*/*/*/hwmon/hwmon*": [ "list" ],
+				"/sys/devices/*/*/*/*/*/*/hwmon/hwmon*/name": [ "read" ],
+				"/sys/devices/*/*/*/*/*/*/hwmon/hwmon*/temp*_input": [ "read" ],
+				"/sys/devices/*/*/*/*/*/*/hwmon/hwmon*/temp*_label": [ "read" ],
 
 				"/www/luci-static/resources/view/status/include": [ "list" ]
 			},
