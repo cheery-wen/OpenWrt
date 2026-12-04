@@ -129,27 +129,30 @@ Snapshot
 
 六、项目文件结构
 
-.
-├── .github
-│   └── workflows
-│       └── build.yml
-├── .config
-├── diy1.sh
-├── diy2.sh
-├── README.md
-├── LICENSE
-└── patches
-    └── luci-cpu-status
-        ├── 10_system.js
-        └── luci-mod-status-index.json
+项目主要由以下文件组成：
 
-文件说明
+1. 编译工作流
 
-- "build.yml"：GitHub Actions 编译工作流
-- ".config"：固件配置及软件包选择
-- "diy1.sh"：第三方软件包集成
-- "diy2.sh"：系统、网络及 LuCI 定制
-- "patches"：CPU 状态显示补丁
+- ".github/workflows/build.yml"：GitHub Actions 编译工作流。
+
+2. 固件配置
+
+- ".config"：固件配置及软件包选择。
+
+3. 编译脚本
+
+- "diy1.sh"：第三方软件包集成。
+- "diy2.sh"：系统、网络及 LuCI 定制。
+
+4. 项目说明
+
+- "README.md"：项目介绍及使用说明。
+- "LICENSE"：项目许可证。
+
+5. LuCI 定制补丁
+
+- "patches/luci-cpu-status/10_system.js"：CPU 状态信息显示。
+- "patches/luci-cpu-status/luci-mod-status-index.json"：状态页面相关配置。
 
 七、主要源码
 
