@@ -130,18 +130,20 @@ Snapshot
 六、项目文件结构
 
 .
-├── .github/
-│   └── workflows/
+├── .github
+│   └── workflows
 │       └── build.yml
 ├── .config
 ├── diy1.sh
 ├── diy2.sh
 ├── README.md
 ├── LICENSE
-└── patches/
-    └── luci-cpu-status/
+└── patches
+    └── luci-cpu-status
         ├── 10_system.js
         └── luci-mod-status-index.json
+
+文件说明
 
 - "build.yml"：GitHub Actions 编译工作流
 - ".config"：固件配置及软件包选择
