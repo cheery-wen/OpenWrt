@@ -42,12 +42,6 @@ clone_latest \
 
 # ==================================================
 # 2. Lucky
-#
-# 上游仓库包含两个软件包：
-# lucky/Makefile             -> lucky
-# luci-app-lucky/Makefile    -> luci-app-lucky
-#
-# 注意：必须克隆到 package/lucky
 # ==================================================
 clone_latest \
     https://github.com/gdy666/luci-app-lucky.git \
@@ -56,11 +50,6 @@ clone_latest \
 # ==================================================
 # 3. PassWall
 # 保留 PassWall，不替换为 PassWall2
-#
-# 上游仓库内部目录：
-# luci-app-passwall/Makefile
-#
-# 复制内部软件包内容到标准 package 目录
 # ==================================================
 clone_latest \
     https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git \
@@ -84,11 +73,6 @@ echo "PassWall 软件包安装完成"
 
 # ==================================================
 # 4. PowerOffDevice
-#
-# 上游仓库内层目录才是 OpenWrt package：
-# luci-app-poweroffdevice/
-#
-# 复制内部软件包到标准 package 目录
 # ==================================================
 POWEROFF_SRC="package/luci-app-poweroffdevice-src"
 
@@ -108,14 +92,7 @@ echo "PowerOffDevice 软件包安装完成"
 
 # ==================================================
 # 5. WrtPilot
-#
-# 使用自己的 WrtPilot 仓库：
-# cheery-wen/WrtPilot
-#
-# 上游软件包位于：
-# luci-app-wrtpilot/
-#
-# 复制内部软件包到标准 package 目录
+# 使用自己的 WrtPilot 仓库
 # ==================================================
 WRTPILOT_SRC="package/luci-app-wrtpilot-src"
 
@@ -135,11 +112,6 @@ echo "WrtPilot 软件包安装完成"
 
 # ==================================================
 # 6. OpenAppFilter (OAF)
-#
-# 一个仓库包含三个软件包：
-# oaf/Makefile             -> kmod-oaf
-# open-app-filter/Makefile -> appfilter
-# luci-app-oaf/Makefile    -> luci-app-oaf
 # ==================================================
 clone_latest \
     https://github.com/destan19/OpenAppFilter.git \
@@ -147,11 +119,6 @@ clone_latest \
 
 # ==================================================
 # 7. Disk Management
-#
-# 上游仓库不是标准单一 package 目录。
-# 正确安装：
-# applications/luci-app-diskman -> package/luci-app-diskman
-# Parted.Makefile               -> package/parted/Makefile
 # ==================================================
 DISKMAN_SRC="package/luci-app-diskman-src"
 
@@ -176,14 +143,13 @@ echo "DiskMan 软件包安装完成"
 
 # ==================================================
 # 8. TimeControl
-#
-# 上游仓库内层目录才是 OpenWrt package：
-# luci-app-timecontrol/
+# 使用自己的独立仓库：
+# cheery-wen/luci-app-timecontrol
 # ==================================================
 TIMECONTROL_SRC="package/luci-app-timecontrol-src"
 
 clone_latest \
-    https://github.com/sirpdboy/luci-app-timecontrol.git \
+    https://github.com/cheery-wen/luci-app-timecontrol.git \
     "$TIMECONTROL_SRC"
 
 mkdir -p package/luci-app-timecontrol
@@ -198,9 +164,6 @@ echo "TimeControl 软件包安装完成"
 
 # ==================================================
 # 9. SmartDNS
-#
-# SmartDNS 核心和 WebUI 使用 PassWall packages
-# LuCI 管理界面使用 pymumu 官方仓库
 # ==================================================
 clone_latest \
     https://github.com/pymumu/luci-app-smartdns.git \
@@ -208,7 +171,6 @@ clone_latest \
 
 # ==================================================
 # DIY1 完成
-# 不执行第三方软件包检查
 # ==================================================
 echo "========================================="
 echo "DIY1 Finished"
