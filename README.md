@@ -165,7 +165,7 @@ Snapshot
 - WrtPilot：https://github.com/cheery-wen/WrtPilot
 - OpenAppFilter：https://github.com/destan19/OpenAppFilter
 - DiskMan：https://github.com/lisaac/luci-app-diskman
-- TimeControl：https://github.com/sirpdboy/luci-app-timecontrol
+- TimeControl：https://github.com/cheery-wen/luci-app-timecontrol
 
 第三方软件包保留各自原有版权及许可证。
 
