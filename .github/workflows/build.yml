@@ -1,4 +1,3 @@
-
 name: 编译官方 OpenWrt 25.12
 
 on:
@@ -17,13 +16,8 @@ on:
 # 版本统一配置区，后续升级仅修改这里即可
 # ==================================================
 env:
-  # OpenWrt 官方源码地址
   REPO_URL: https://github.com/openwrt/openwrt
-
-  # 滚动开发分支
   REPO_BRANCH: openwrt-25.12
-
-  # 固定稳定版标签
   REPO_TAG: v25.12.6
 
   CONFIG_FILE: .config
@@ -308,6 +302,9 @@ jobs:
           check_config "CONFIG_TARGET_ROOTFS_SQUASHFS=y"
           check_config "CONFIG_TARGET_KERNEL_PARTSIZE=32"
           check_config "CONFIG_TARGET_ROOTFS_PARTSIZE=512"
+
+          # 检查 TimeControl 是否被 OpenWrt 配置系统保留
+          check_config "CONFIG_PACKAGE_luci-app-timecontrol=y"
 
           echo "所有关键配置检查通过"
 
