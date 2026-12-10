@@ -1,4 +1,3 @@
-
 #!/bin/bash
 set -euo pipefail
 
@@ -170,21 +169,20 @@ clone_latest \
     package/luci-app-smartdns
 
 # ==================================================
+
+# ==================================================
 # 10. Material Theme
 # 使用自己的 Material 主题仓库
 #
-# 暂存于 OpenWrt 源码目录之外：
-# 避免官方 feeds 安装前被 package 扫描
-#
-# 后续由 diy2.sh 替换官方 LuCI feed 中的主题目录
+# 直接放入 OpenWrt 本地 package 目录
+# 与 luci-app-smartdns 采用相同接入方式
 # ==================================================
-MATERIAL_SRC="../luci-theme-material-src"
-
 clone_latest \
     https://github.com/cheery-wen/luci-theme-material.git \
-    "$MATERIAL_SRC"
+    package/luci-theme-material
 
 echo "Material 主题源码获取完成"
+
 
 # ==================================================
 # DIY1 完成
