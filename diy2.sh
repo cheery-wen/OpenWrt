@@ -1,4 +1,3 @@
-
 #!/bin/bash
 set -euo pipefail
 
@@ -184,7 +183,54 @@ rm -rf package/feeds/luci/luci-app-smartdns
 echo "SmartDNS 官方重复软件包清理完成"
 
 # ==================================================
-# 7. 安装 LuCI CPU 状态补丁
+# 7. Material Theme：替换官方重复主题
+#
+# 保留官方主题原有目录层级
+# 使用自己的 luci-theme-material
+# ==================================================
+echo "整理 Material Theme 软件包来源"
+
+MATERIAL_SRC="../luci-theme-material-src"
+MATERIAL_TARGET="feeds/luci/themes/luci-theme-material"
+
+if [ ! -d "$MATERIAL_SRC/.git" ]; then
+    echo "错误：未找到自己的 Material 主题仓库：$MATERIAL_SRC"
+    exit 1
+fi
+
+if [ ! -f "$MATERIAL_SRC/Makefile" ]; then
+    echo "错误：自己的 Material 主题缺少 Makefile"
+    exit 1
+fi
+
+if [ ! -f "$MATERIAL_TARGET/Makefile" ]; then
+    echo "错误：未找到官方 Material 主题目录：$MATERIAL_TARGET"
+    exit 1
+fi
+
+# 清理官方主题，避免同名软件包重复
+rm -rf "$MATERIAL_TARGET"
+
+# 在官方主题原位置放入自己的主题
+mkdir -p "$MATERIAL_TARGET"
+
+# 仅复制 Git 已跟踪的文件，不复制 .git 仓库数据
+git -C "$MATERIAL_SRC" archive --format=tar HEAD \
+    | tar -xf - -C "$MATERIAL_TARGET"
+
+# 检查主题关键文件
+if [ ! -f "$MATERIAL_TARGET/Makefile" ] ||
+   [ ! -f "$MATERIAL_TARGET/ucode/template/themes/material/header.ut" ] ||
+   [ ! -f "$MATERIAL_TARGET/ucode/template/themes/material/footer.ut" ]; then
+    echo "错误：Material 主题替换不完整"
+    exit 1
+fi
+
+echo "Material Theme 官方版本替换完成"
+echo "使用仓库：cheery-wen/luci-theme-material"
+
+# ==================================================
+# 8. 安装 LuCI CPU 状态补丁
 #
 # 在状态概览的架构信息后显示：
 # CPU 型号、核心数、线程数、当前频率和温度
