@@ -304,7 +304,7 @@ jobs:
           check_config "CONFIG_TARGET_ROOTFS_PARTSIZE=512"
 
           # 检查 TimeControl 是否被 OpenWrt 配置系统保留
-          check_config "CONFIG_PACKAGE_luci-app-timecontrol=y
+          check_config "CONFIG_PACKAGE_luci-app-timecontrol=y"
           check_config "CONFIG_PACKAGE_luci-theme-material=y"
 
           echo "所有关键配置检查通过"
