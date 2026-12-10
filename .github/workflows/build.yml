@@ -84,7 +84,7 @@ jobs:
       # 3. 配置 Node.js 22
       # ==================================================
       - name: 配置 Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -373,7 +373,7 @@ jobs:
       # ==================================================
       - name: 上传编译日志
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         continue-on-error: true
         with:
           name: build-logs-${{ github.run_number }}
@@ -472,7 +472,7 @@ jobs:
       # ==================================================
       - name: 自动发布 Release
         if: steps.organize.outcome == 'success' && env.UPLOAD_RELEASE == 'true'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -487,7 +487,7 @@ jobs:
       # ==================================================
       - name: 上传完整 bin 目录工件
         if: steps.compile.outcome == 'success' && env.UPLOAD_BIN_DIR == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         continue-on-error: true
         with:
           name: bin_${{ env.OPENWRT_NAME }}_${{ env.date1 }}
@@ -498,7 +498,7 @@ jobs:
       # ==================================================
       - name: 上传整理后固件工件
         if: steps.organize.outcome == 'success' && env.UPLOAD_FIRMWARE == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         continue-on-error: true
         with:
           name: firmware_${{ env.OPENWRT_NAME }}_${{ env.DEVICE_NAME }}_${{ env.date1 }}
