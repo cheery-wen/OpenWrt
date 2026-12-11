@@ -178,6 +178,17 @@ clone_latest \
 echo "Material 主题源码获取完成"
 
 # ==================================================
+# 11. OpenTomato Theme
+# 使用自己的独立主题仓库
+# 适配官方 OpenWrt 25.12
+# ==================================================
+clone_latest \
+    https://github.com/cheery-wen/luci-theme-opentomato.git \
+    package/luci-theme-opentomato
+
+echo "OpenTomato 主题源码获取完成"
+
+# ==================================================
 # DIY1 完成
 # ==================================================
 echo "========================================="
