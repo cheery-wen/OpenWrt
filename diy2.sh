@@ -160,99 +160,74 @@ echo "Golang 27.x 版本确认完成"
 grep -E 'GO_VERSION_MAJOR_MINOR|GO_VERSION_PATCH' "$GO_MAKEFILE"
 
 # ==================================================
-# 6. SmartDNS：清理官方重复软件包
 # ==================================================
-echo "整理 SmartDNS 软件包来源"
+# 6. SmartDNS：使用 DIY1 获取的自定义软件包
+#
+# DIY1 本地源码：
+# package/openwrt-passwall-packages
+# package/luci-app-smartdns
+#
+# 移除官方 Feed 中的同名软件包，避免重复扫描。
+# ==================================================
+echo "配置 SmartDNS 自定义软件包"
 
+# 移除官方 SmartDNS 核心软件包
 rm -rf feeds/packages/net/smartdns
-rm -rf feeds/luci/applications/luci-app-smartdns
-
 rm -rf package/feeds/packages/smartdns
+
+# 移除官方 SmartDNS LuCI 应用
+rm -rf feeds/luci/applications/luci-app-smartdns
 rm -rf package/feeds/luci/luci-app-smartdns
 
-echo "SmartDNS 官方重复软件包清理完成"
+# 确认 DIY1 获取的自定义源码存在
+if [ ! -d "package/openwrt-passwall-packages" ]; then
+    echo "错误：未找到 PassWall 软件包仓库"
+    exit 1
+fi
+
+if [ ! -f "package/luci-app-smartdns/Makefile" ]; then
+    echo "错误：未找到自定义 luci-app-smartdns"
+    exit 1
+fi
+
+echo "SmartDNS 自定义软件包配置完成"
 
 # ==================================================
-# 7. Material Theme：注册到 LuCI Feed
+# 7. Material Theme：使用 DIY1 获取的自定义主题
 #
-# DIY1 已将主题克隆到：
+# DIY1 本地源码：
 # package/luci-theme-material
 #
-# 此处将其移入 LuCI feed，再通过 feeds install
-# 创建 package/feeds/luci/luci-theme-material 链接。
+# 移除官方 LuCI Feed 中的同名主题，
+# 保留 DIY1 的本地 package 源码。
 # ==================================================
-echo "注册 Material Theme 到 LuCI Feed"
+echo "配置 Material Theme 自定义主题"
 
-MATERIAL_TARGET="package/luci-theme-material"
-MATERIAL_FEED_DIR="feeds/luci/luci-theme-material"
-MATERIAL_FEED_LINK="package/feeds/luci/luci-theme-material"
+# 移除官方 LuCI Material 主题源码
+rm -rf feeds/luci/themes/luci-theme-material
 
-# 检查 DIY1 获取的主题源码
-if [ ! -d "$MATERIAL_TARGET/.git" ]; then
-    echo "错误：未找到本地 Material 主题 Git 仓库：$MATERIAL_TARGET"
+# 移除官方 Feed 安装生成的主题链接
+rm -rf package/feeds/luci/luci-theme-material
+
+# 确认 DIY1 获取的自定义主题源码存在
+if [ ! -d "package/luci-theme-material/.git" ]; then
+    echo "错误：未找到自定义 Material 主题 Git 仓库"
     exit 1
 fi
 
-if [ ! -f "$MATERIAL_TARGET/Makefile" ]; then
-    echo "错误：本地 Material 主题缺少 Makefile"
+if [ ! -f "package/luci-theme-material/Makefile" ]; then
+    echo "错误：自定义 Material 主题缺少 Makefile"
     exit 1
 fi
 
-# 检查主题关键文件
-if [ ! -f "$MATERIAL_TARGET/ucode/template/themes/material/header.ut" ] || \
-   [ ! -f "$MATERIAL_TARGET/ucode/template/themes/material/footer.ut" ]; then
-    echo "错误：本地 Material 主题缺少必要的 ucode 模板文件"
+if [ ! -f "package/luci-theme-material/ucode/template/themes/material/header.ut" ] || \
+   [ ! -f "package/luci-theme-material/ucode/template/themes/material/footer.ut" ]; then
+    echo "错误：自定义 Material 主题缺少必要的 ucode 模板文件"
     exit 1
 fi
 
-# 确认自定义 Feed 目录不存在，避免覆盖其他内容
-if [ -e "$MATERIAL_FEED_DIR" ] || [ -L "$MATERIAL_FEED_DIR" ]; then
-    echo "错误：Material 自定义 Feed 目录已存在：$MATERIAL_FEED_DIR"
-    exit 1
-fi
+echo "Material Theme 自定义主题配置完成"
 
-# 将 DIY1 获取的主题源码移入 LuCI Feed
-mkdir -p "$(dirname "$MATERIAL_FEED_DIR")"
-mv "$MATERIAL_TARGET" "$MATERIAL_FEED_DIR"
-
-if [ ! -f "$MATERIAL_FEED_DIR/Makefile" ]; then
-    echo "错误：Material 主题移入 LuCI Feed 失败"
-    exit 1
-fi
-
-# 确认 Makefile 使用 LuCI 官方构建规则
-if ! grep -Fq 'include $(TOPDIR)/feeds/luci/luci.mk' \
-    "$MATERIAL_FEED_DIR/Makefile"; then
-    echo "错误：Material Makefile 未使用 LuCI 官方构建规则"
-    exit 1
-fi
-
-# 重新生成 Feed 索引
-# 让刚放入 feeds/luci 的自定义 Material 进入软件包索引
-# -i 只重新生成索引，不重新下载 Feed
-echo "重新生成 LuCI Feed 索引"
-
-./scripts/feeds update -i
-
-# 通过官方 Feed 脚本注册主题包
-./scripts/feeds install -p luci luci-theme-material
-
-# 检查注册结果
-if [ ! -f "$MATERIAL_FEED_LINK/Makefile" ]; then
-    echo "错误：Material 主题没有成功注册到 package/feeds/luci"
-    exit 1
-fi
-
-# 确认软件包链接指向自定义主题
-if [ "$(readlink -f "$MATERIAL_FEED_LINK")" != \
-     "$(readlink -f "$MATERIAL_FEED_DIR")" ]; then
-    echo "错误：Material 软件包链接没有指向自定义主题源码"
-    exit 1
-fi
-
-echo "Material Theme Feed 注册成功"
-echo "源码目录：$MATERIAL_FEED_DIR"
-echo "软件包链接：$MATERIAL_FEED_LINK"
 
 # ==================================================
 # 8. 安装 LuCI CPU 状态补丁
