@@ -227,6 +227,13 @@ if ! grep -Fq 'include $(TOPDIR)/feeds/luci/luci.mk' \
     exit 1
 fi
 
+# 重新生成 Feed 索引
+# 让刚放入 feeds/luci 的自定义 Material 进入软件包索引
+# -i 只重新生成索引，不重新下载 Feed
+echo "重新生成 LuCI Feed 索引"
+
+./scripts/feeds update -i
+
 # 通过官方 Feed 脚本注册主题包
 ./scripts/feeds install -p luci luci-theme-material
 
