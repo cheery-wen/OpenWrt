@@ -118,6 +118,7 @@ clone_latest \
 
 # ==================================================
 # 7. Disk Management
+# 使用 OpenWrt 官方 feed 提供的 parted
 # ==================================================
 DISKMAN_SRC="package/luci-app-diskman-src"
 
@@ -126,15 +127,10 @@ clone_latest \
     "$DISKMAN_SRC"
 
 mkdir -p package/luci-app-diskman
-mkdir -p package/parted
 
 cp -a \
     "$DISKMAN_SRC/applications/luci-app-diskman/." \
     package/luci-app-diskman/
-
-cp \
-    "$DISKMAN_SRC/Parted.Makefile" \
-    package/parted/Makefile
 
 rm -rf "$DISKMAN_SRC"
 
