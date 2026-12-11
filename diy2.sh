@@ -23,9 +23,6 @@ cat > "$BOARD_D_PATH/02_network" << 'EOF'
 
 board_config_update
 
-# 仅识别 eth 数字接口
-# 先去掉 eth 前缀，再按数字排序，最后恢复 eth 前缀
-# 避免依赖 sort -V
 ALL_ETH=$(
     ls /sys/class/net/ 2>/dev/null \
         | grep -E '^eth[0-9]+$' \
@@ -131,7 +128,6 @@ rm -rf dl/go-mod-cache
 
 # ==================================================
 # 5. 替换 Golang 27.x
-# 获取 27.x 分支最新代码，不固定提交版本
 # ==================================================
 echo "配置 Golang 27.x"
 
@@ -165,12 +161,6 @@ grep -E 'GO_VERSION_MAJOR_MINOR|GO_VERSION_PATCH' "$GO_MAKEFILE"
 
 # ==================================================
 # 6. SmartDNS：清理官方重复软件包
-#
-# 保留：
-# package/openwrt-passwall-packages/smartdns
-# package/luci-app-smartdns
-#
-# 删除官方 feeds 中的重复版本
 # ==================================================
 echo "整理 SmartDNS 软件包来源"
 
@@ -183,21 +173,21 @@ rm -rf package/feeds/luci/luci-app-smartdns
 echo "SmartDNS 官方重复软件包清理完成"
 
 # ==================================================
-# 7. Material Theme：改为本地 package 接入
+# 7. Material Theme：注册到 LuCI Feed
 #
-# DIY1 已将自己的主题克隆到：
+# DIY1 已将主题克隆到：
 # package/luci-theme-material
 #
-# 删除官方 feeds 中的同名主题及软件包链接，
-# 避免官方版本与本地版本重复。
+# 此处将其移入 LuCI feed，再通过 feeds install
+# 创建 package/feeds/luci/luci-theme-material 链接。
 # ==================================================
-echo "整理 Material Theme 软件包来源"
+echo "注册 Material Theme 到 LuCI Feed"
 
 MATERIAL_TARGET="package/luci-theme-material"
-MATERIAL_FEED_DIR="feeds/luci/themes/luci-theme-material"
+MATERIAL_FEED_DIR="feeds/luci/luci-theme-material"
 MATERIAL_FEED_LINK="package/feeds/luci/luci-theme-material"
 
-# 检查 DIY1 克隆的本地主题
+# 检查 DIY1 获取的主题源码
 if [ ! -d "$MATERIAL_TARGET/.git" ]; then
     echo "错误：未找到本地 Material 主题 Git 仓库：$MATERIAL_TARGET"
     exit 1
@@ -215,34 +205,50 @@ if [ ! -f "$MATERIAL_TARGET/ucode/template/themes/material/header.ut" ] || \
     exit 1
 fi
 
-# 删除官方 feeds 中的同名主题
-rm -rf "$MATERIAL_FEED_DIR"
-
-# 删除官方 feeds 安装时生成的同名软件包链接
-rm -f "$MATERIAL_FEED_LINK"
-
-# 确认官方同名主题已清理
+# 确认自定义 Feed 目录不存在，避免覆盖其他内容
 if [ -e "$MATERIAL_FEED_DIR" ] || [ -L "$MATERIAL_FEED_DIR" ]; then
-    echo "错误：官方 Material 主题目录清理失败"
+    echo "错误：Material 自定义 Feed 目录已存在：$MATERIAL_FEED_DIR"
     exit 1
 fi
 
-if [ -e "$MATERIAL_FEED_LINK" ] || [ -L "$MATERIAL_FEED_LINK" ]; then
-    echo "错误：官方 Material 软件包链接清理失败"
+# 将 DIY1 获取的主题源码移入 LuCI Feed
+mkdir -p "$(dirname "$MATERIAL_FEED_DIR")"
+mv "$MATERIAL_TARGET" "$MATERIAL_FEED_DIR"
+
+if [ ! -f "$MATERIAL_FEED_DIR/Makefile" ]; then
+    echo "错误：Material 主题移入 LuCI Feed 失败"
     exit 1
 fi
 
-echo "Material Theme 本地 package 检查完成"
-echo "使用仓库：cheery-wen/luci-theme-material"
-echo "本地目录：$MATERIAL_TARGET"
+# 确认 Makefile 使用 LuCI 官方构建规则
+if ! grep -Fq 'include $(TOPDIR)/feeds/luci/luci.mk' \
+    "$MATERIAL_FEED_DIR/Makefile"; then
+    echo "错误：Material Makefile 未使用 LuCI 官方构建规则"
+    exit 1
+fi
+
+# 通过官方 Feed 脚本注册主题包
+./scripts/feeds install -p luci luci-theme-material
+
+# 检查注册结果
+if [ ! -f "$MATERIAL_FEED_LINK/Makefile" ]; then
+    echo "错误：Material 主题没有成功注册到 package/feeds/luci"
+    exit 1
+fi
+
+# 确认软件包链接指向自定义主题
+if [ "$(readlink -f "$MATERIAL_FEED_LINK")" != \
+     "$(readlink -f "$MATERIAL_FEED_DIR")" ]; then
+    echo "错误：Material 软件包链接没有指向自定义主题源码"
+    exit 1
+fi
+
+echo "Material Theme Feed 注册成功"
+echo "源码目录：$MATERIAL_FEED_DIR"
+echo "软件包链接：$MATERIAL_FEED_LINK"
 
 # ==================================================
 # 8. 安装 LuCI CPU 状态补丁
-#
-# 在状态概览的架构信息后显示：
-# CPU 型号、核心数、线程数、当前频率和温度
-#
-# 另外增加独立的 CPU 使用率一行
 # ==================================================
 echo "安装 LuCI CPU 状态补丁"
 
@@ -250,14 +256,10 @@ LUCI_STATUS_DIR="feeds/luci/modules/luci-mod-status"
 STATUS_JS="$LUCI_STATUS_DIR/htdocs/luci-static/resources/view/status/include/10_system.js"
 STATUS_ACL="$LUCI_STATUS_DIR/root/usr/share/rpcd/acl.d/luci-mod-status-index.json"
 
-# 补丁文件位于仓库根目录
-# diy2.sh 在官方 OpenWrt 源码目录中执行
-# 因此需要通过 ../ 返回仓库根目录
 CPU_PATCH_DIR="../patches/luci-cpu-status"
 CPU_STATUS_JS="$CPU_PATCH_DIR/10_system.js"
 CPU_STATUS_ACL="$CPU_PATCH_DIR/luci-mod-status-index.json"
 
-# 检查官方 LuCI 源文件是否存在
 if [ ! -f "$STATUS_JS" ]; then
     echo "错误：未找到 LuCI 状态页面源文件：$STATUS_JS"
     exit 1
@@ -268,7 +270,6 @@ if [ ! -f "$STATUS_ACL" ]; then
     exit 1
 fi
 
-# 检查 CPU 状态补丁文件是否存在
 if [ ! -f "$CPU_STATUS_JS" ]; then
     echo "错误：未找到 CPU 状态 JS 补丁：$CPU_STATUS_JS"
     exit 1
@@ -279,7 +280,6 @@ if [ ! -f "$CPU_STATUS_ACL" ]; then
     exit 1
 fi
 
-# 使用补丁文件替换官方 LuCI 文件
 install -m 0644 "$CPU_STATUS_JS" "$STATUS_JS"
 install -m 0644 "$CPU_STATUS_ACL" "$STATUS_ACL"
 
@@ -287,10 +287,6 @@ echo "LuCI CPU 状态补丁安装完成"
 
 # ==================================================
 # DIY2 完成
-#
-# 不执行第三方软件包检查
-# 不执行 .config 软件包检查
-# 不执行 SmartDNS 依赖检查
 # ==================================================
 echo "========================================="
 echo "OpenWrt 25.12 DIY2 执行完成"
