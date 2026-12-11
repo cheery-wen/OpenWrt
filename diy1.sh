@@ -169,8 +169,6 @@ clone_latest \
     package/luci-app-smartdns
 
 # ==================================================
-
-# ==================================================
 # 10. Material Theme
 # 使用自己的 Material 主题仓库
 #
@@ -182,7 +180,6 @@ clone_latest \
     package/luci-theme-material
 
 echo "Material 主题源码获取完成"
-
 
 # ==================================================
 # DIY1 完成
