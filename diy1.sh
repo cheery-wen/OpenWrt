@@ -156,16 +156,40 @@ cp -a \
 rm -rf "$TIMECONTROL_SRC"
 
 echo "TimeControl 软件包安装完成"
+# ==================================================
+# 9. LuCI 文件上传与 APK 安装
+# 适配官方 OpenWrt 25.12 / APK
+# ==================================================
+RUN_SRC="package/luci-app-run-src"
+
+clone_latest \
+    https://github.com/wukongdaily/luci-app-run.git \
+    "$RUN_SRC"
+
+if [ ! -f "$RUN_SRC/luci-app-run/Makefile" ]; then
+    echo "错误：未找到 luci-app-run 软件包 Makefile"
+    exit 1
+fi
+
+mkdir -p package/luci-app-run
+
+cp -a \
+    "$RUN_SRC/luci-app-run/." \
+    package/luci-app-run/
+
+rm -rf "$RUN_SRC"
+
+echo "LuCI 文件上传与 APK 安装功能源码获取完成"
 
 # ==================================================
-# 9. SmartDNS
+# 10. SmartDNS
 # ==================================================
 clone_latest \
     https://github.com/pymumu/luci-app-smartdns.git \
     package/luci-app-smartdns
 
 # ==================================================
-# 10. Material Theme
+# 11. Material Theme
 # 使用自己的 Material 主题仓库
 #
 # 直接放入 OpenWrt 本地 package 目录
@@ -178,7 +202,7 @@ clone_latest \
 echo "Material 主题源码获取完成"
 
 # ==================================================
-# 11. OpenTomato Theme
+# 12. OpenTomato Theme
 # 使用自己的独立主题仓库
 # 适配官方 OpenWrt 25.12
 # ==================================================
