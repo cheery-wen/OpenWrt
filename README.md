@@ -21,7 +21,7 @@ OpenWrt 25.12 x86_64
 
 二、主要功能
 
-网络与系统
+2.1 网络与系统
 
 - 官方 OpenWrt 25.12 基础系统
 - Firewall4、nftables
@@ -30,7 +30,7 @@ OpenWrt 25.12 x86_64
 - x86 网口自动识别
 - 常见 Intel、Realtek 网卡驱动
 
-集成软件
+2.2 集成软件
 
 - PassWall
 - SmartDNS
@@ -46,7 +46,7 @@ OpenWrt 25.12 x86_64
 - Samba4 文件共享
 - USB 存储及常见文件系统支持
 
-网络诊断工具
+2.3 网络诊断工具
 
 - ethtool：网卡状态及驱动信息查询
 - iperf3：网络吞吐量测试
@@ -54,7 +54,7 @@ OpenWrt 25.12 x86_64
 - htop：系统资源查看
 - curl：网络请求工具
 
-LuCI 状态页面增强
+2.4 LuCI 状态页面增强
 
 - 显示 CPU 型号、核心数和线程数
 - 显示 CPU 当前频率及温度
@@ -67,7 +67,7 @@ CPU 温度显示取决于设备传感器及驱动支持。
 
 采用 x86_64 Generic 通用目标，适用于常见 Intel / AMD x86_64 软路由设备。
 
-参考平台：
+3.1 参考平台
 
 - Intel Celeron 3215U
 - Intel Celeron J4125
@@ -75,14 +75,14 @@ CPU 温度显示取决于设备传感器及驱动支持。
 - Intel Core 系列
 - AMD Ryzen 系列
 
-网卡驱动包括：
+3.2 网卡驱动
 
 - Intel：e1000、e1000e、igb、igc、ixgbe
 - Realtek：r8125、r8168
 
 支持常见双网口、四网口及六网口设备，实际兼容性取决于硬件和驱动支持。
 
-网口自动识别
+3.3 网口自动识别
 
 - 自动识别 "eth" 数字接口
 - 按接口数字顺序排序
@@ -106,19 +106,19 @@ CPU 温度显示取决于设备传感器及驱动支持。
 
 五、编译方式
 
-通过 GitHub Actions 手动触发编译，提供两种模式：
+通过 GitHub Actions 手动触发编译，提供两种模式。
 
-Stable
+5.1 Stable
 
 - 使用官方 OpenWrt "v25.12.6" 标签
 - 固定官方源码版本
 
-Snapshot
+5.2 Snapshot
 
 - 使用官方 "openwrt-25.12" 分支
 - 获取分支最新源码
 
-主要编译流程
+5.3 主要编译流程
 
 1. 获取官方 OpenWrt 源码
 2. 执行 "diy1.sh" 集成第三方软件包
@@ -131,40 +131,51 @@ Snapshot
 
 六、项目文件结构
 
-项目主要由以下文件组成：
+项目主要由以下文件组成。
 
-1. 编译工作流
+6.1 编译工作流
 
 - ".github/workflows/build.yml"：GitHub Actions 编译工作流。
 
-2. 固件配置
+6.2 固件配置
 
 - ".config"：固件配置及软件包选择。
 
-3. 编译脚本
+6.3 编译脚本
 
 - "diy1.sh"：第三方软件包集成。
 - "diy2.sh"：系统、网络及 LuCI 定制。
 
-4. 项目说明
+6.4 项目说明
 
 - "README.md"：项目介绍及使用说明。
 - "LICENSE"：项目许可证。
 
-5. LuCI 定制补丁
+6.5 LuCI 定制补丁
 
 - "patches/luci-cpu-status/10_system.js"：CPU 状态信息显示。
 - "patches/luci-cpu-status/luci-mod-status-index.json"：状态页面相关配置。
 
 七、主要源码
 
+7.1 系统源码
+
 - OpenWrt：https://github.com/openwrt/openwrt
+
+7.2 网络代理与 DNS
+
 - PassWall：https://github.com/Openwrt-Passwall/openwrt-passwall
 - PassWall Packages：https://github.com/Openwrt-Passwall/openwrt-passwall-packages
 - SmartDNS：https://github.com/pymumu/luci-app-smartdns
+
+7.3 LuCI 主题
+
 - Argon：https://github.com/jerrykuku/luci-theme-argon
 - Material：https://github.com/cheery-wen/luci-theme-material
 - Netora：https://github.com/cheery-wen/luci-theme-netora
+
+7.4 系统应用与工具
+
 - Lucky：https://github.com/gdy666/luci-app-lucky
 - WrtPilot：https://github.com/cheery-wen/WrtPilot
 - OpenAppFilter：https://github.com/destan19/OpenAppFilter
