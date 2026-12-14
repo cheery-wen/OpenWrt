@@ -307,6 +307,7 @@ jobs:
           check_config "CONFIG_PACKAGE_luci-app-timecontrol=y"
           check_config "CONFIG_PACKAGE_luci-theme-material=y"
           check_config "CONFIG_PACKAGE_luci-app-run=y"
+          check_config "CONFIG_PACKAGE_luci-theme-netora=y"
 
           echo "所有关键配置检查通过"
 
