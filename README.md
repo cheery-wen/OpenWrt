@@ -6,18 +6,18 @@ OpenWrt 25.12 x86_64
 
 一、固件信息
 
-- 系统源码： OpenWrt 官方源码
-- 源码仓库： https://github.com/openwrt/openwrt
-- 源码分支： openwrt-25.12
-- Stable 版本： v25.12.6
-- Snapshot： 分支最新源码
-- 目标架构： x86_64 Generic
-- 启动方式： BIOS / UEFI
-- 文件系统： SquashFS
-- Kernel： 32 MB
-- Rootfs： 512 MB
-- 默认 LAN： 192.168.5.1
-- 时区： Asia/Shanghai
+- 系统源码：OpenWrt 官方源码
+- 源码仓库：https://github.com/openwrt/openwrt
+- 源码分支：openwrt-25.12
+- Stable 版本：v25.12.6
+- Snapshot：分支最新源码
+- 目标架构：x86_64 Generic
+- 启动方式：BIOS / UEFI
+- 文件系统：SquashFS
+- Kernel：32 MB
+- Rootfs：512 MB
+- 默认 LAN：192.168.5.1
+- 时区：Asia/Shanghai
 
 二、主要功能
 
@@ -41,16 +41,18 @@ OpenWrt 25.12 x86_64
 - TimeControl
 - PowerOffDevice
 - Argon 主题
+- Material 主题
+- Netora 主题
 - Samba4 文件共享
 - USB 存储及常见文件系统支持
 
 网络诊断工具
 
-- ethtool： 网卡状态及驱动信息查询
-- iperf3： 网络吞吐量测试
-- tcpdump： 网络数据包分析
-- htop： 系统资源查看
-- curl： 网络请求工具
+- ethtool：网卡状态及驱动信息查询
+- iperf3：网络吞吐量测试
+- tcpdump：网络数据包分析
+- htop：系统资源查看
+- curl：网络请求工具
 
 LuCI 状态页面增强
 
@@ -116,7 +118,7 @@ Snapshot
 - 使用官方 "openwrt-25.12" 分支
 - 获取分支最新源码
 
-主要编译流程：
+主要编译流程
 
 1. 获取官方 OpenWrt 源码
 2. 执行 "diy1.sh" 集成第三方软件包
@@ -161,11 +163,12 @@ Snapshot
 - PassWall Packages：https://github.com/Openwrt-Passwall/openwrt-passwall-packages
 - SmartDNS：https://github.com/pymumu/luci-app-smartdns
 - Argon：https://github.com/jerrykuku/luci-theme-argon
+- Material：https://github.com/cheery-wen/luci-theme-material
+- Netora：https://github.com/cheery-wen/luci-theme-netora
 - Lucky：https://github.com/gdy666/luci-app-lucky
 - WrtPilot：https://github.com/cheery-wen/WrtPilot
 - OpenAppFilter：https://github.com/destan19/OpenAppFilter
 - DiskMan：https://github.com/lisaac/luci-app-diskman
-- Netora：https://github.com/cheery-wen/luci-app-Netora
 
 第三方软件包保留各自原有版权及许可证。
 
