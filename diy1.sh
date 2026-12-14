@@ -202,15 +202,15 @@ clone_latest \
 echo "Material 主题源码获取完成"
 
 # ==================================================
-# 12. OpenTomato Theme
+# 12. Netora Theme
 # 使用自己的独立主题仓库
 # 适配官方 OpenWrt 25.12
 # ==================================================
 clone_latest \
-    https://github.com/cheery-wen/luci-theme-opentomato.git \
-    package/luci-theme-opentomato
+    https://github.com/cheery-wen/luci-theme-netora.git \
+    package/luci-theme-netora
 
-echo "OpenTomato 主题源码获取完成"
+echo "Netora 主题源码获取完成"
 
 # ==================================================
 # DIY1 完成
