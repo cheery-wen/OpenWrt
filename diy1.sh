@@ -157,29 +157,20 @@ rm -rf "$TIMECONTROL_SRC"
 
 echo "TimeControl 软件包安装完成"
 # ==================================================
-# 9. LuCI 文件上传与 APK 安装
-# 适配官方 OpenWrt 25.12 / APK
 # ==================================================
-RUN_SRC="package/luci-app-run-src"
-
+# 9. LuCI Runner
+# 使用自己的独立仓库
+# ==================================================
 clone_latest \
-    https://github.com/wukongdaily/luci-app-run.git \
-    "$RUN_SRC"
+    https://github.com/cheery-wen/luci-app-runner.git \
+    package/luci-app-runner
 
-if [ ! -f "$RUN_SRC/luci-app-run/Makefile" ]; then
-    echo "错误：未找到 luci-app-run 软件包 Makefile"
+if [ ! -f "package/luci-app-runner/Makefile" ]; then
+    echo "错误：未找到 luci-app-runner 软件包 Makefile"
     exit 1
 fi
 
-mkdir -p package/luci-app-run
-
-cp -a \
-    "$RUN_SRC/luci-app-run/." \
-    package/luci-app-run/
-
-rm -rf "$RUN_SRC"
-
-echo "LuCI 文件上传与 APK 安装功能源码获取完成"
+echo "LuCI Runner 软件包源码获取完成"
 
 # ==================================================
 # 10. SmartDNS
