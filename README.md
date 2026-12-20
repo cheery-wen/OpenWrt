@@ -9,7 +9,7 @@
 - 系统源码：OpenWrt 官方源码
 - 源码仓库：https://github.com/openwrt/openwrt
 - 源码分支：openwrt-25.12
-- Stable 版本：v25.12.6
+- Stable 版本：v25.12.7
 - Snapshot：分支最新源码
 - 目标架构：x86_64 Generic
 - 启动方式：BIOS / UEFI
@@ -110,7 +110,7 @@ CPU 温度显示取决于设备传感器及驱动支持。
 
 ### 5.1 Stable
 
-- 使用官方 OpenWrt `v25.12.6` 标签
+- 使用官方 OpenWrt `v25.12.7` 标签
 - 固定官方源码版本
 
 ### 5.2 Snapshot
